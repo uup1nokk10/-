@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1F2124" />
+  <title>Журнал смен — Мультивыбор (BYN)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    // Конфигурация Tailwind под тёплую графитово-янтарную палитру
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: {
+            surface: {
+              base: '#1F2124',
+              card: '#2B2D30',
+              elevated: '#35373A',
+              border: '#434548'
+            },
+            txt: {
+              primary: '#ECEAE6',
+              secondary: '#A6A39E'
+            },
+            accent: {
+              amber: '#E5A952',
+              amberLight: '#F2C06E',
+              terracotta: '#B88663',
+              cyan: '#38bdf8',
+              emerald: '#10b981',
+              rose: '#fb7185'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Защита от схлопывания высоты и горизонтального переполнения в iframe/WebView */
+    html, body {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      width: 100%;
+      overflow-x: hidden;
+      background-color: #1F2124;
+      color: #ECEAE6;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    *, *::before, *::after {
+      box-sizing: inherit;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background-color: #1F2124;
+      position: relative;
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background-color: rgba(43, 45, 48, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid #434548;
+      flex-shrink: 0;
+    }
+
+    .app-main {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      padding: 12px 14px 96px;
+      overflow-y: auto;
+    }
+
+    .bottom-nav {
+      position: sticky;
+      bottom: 0;
+      z-index: 20;
+      height: 64px;
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      padding: 6px 10px;
+      background-color: rgba(43, 45, 48, 0.97);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid #434548;
+      flex-shrink: 0;
+    }
+
+    .nav-item {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      border-radius: 12px;
+      border: 0;
+      background: transparent;
+      color: #A6A39E;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-item span {
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 11px;
+      line-height: 1.2;
+    }
+
+    .nav-item.is-active {
+      background-color: rgba(229, 169, 82, 0.14);
+      color: #E5A952;
+      font-weight: 600;
+    }
+
+    .fab-btn {
+      position: fixed;
+      right: max(16px, calc(50% - 224px));
+      bottom: 80px;
+      z-index: 30;
+      width: 56px;
+      height: 56px;
+      border-radius: 18px;
+      border: 0;
+      background-color: #E5A952;
+      color: #1F2124;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+    .fab-btn:hover { background-color: #F2C06E; }
+    .fab-btn:active { transform: scale(0.95); }
+
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+      width: 100%;
+    }
+
+    .day-cell {
+      position: relative;
+      min-height: 54px;
+      width: 100%;
+      min-width: 0;
+      border-radius: 12px;
+      padding: 4px 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      border: 1px solid rgba(67, 69, 72, 0.7);
+      background-color: rgba(31, 33, 36, 0.75);
+      color: #ECEAE6;
+      cursor: pointer;
+    }
+
+    .day-cell.is-selected {
+      background-color: rgba(229, 169, 82, 0.16);
+      border-color: #E5A952;
+    }
+
+    .day-cell.is-today {
+      border-color: rgba(184, 134, 99, 0.85);
+      background-color: #35373A;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Шапка приложения -->
+    <header class="app-header">
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-accent-amber shrink-0"></span>
+          <h1 class="text-[15px] font-bold tracking-tight text-txt-primary truncate">Журнал смен</h1>
+          <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface-elevated text-accent-amber border border-accent-amber/30 shrink-0">BYN</span>
+        </div>
+        <p class="text-[11px] text-txt-secondary truncate mt-0.5">Полиграфия · мультивыбор участков</p>
+      </div>
+      <div class="text-right shrink-0">
+        <div id="header-month-sum" class="text-xs font-bold text-accent-amber whitespace-nowrap">0,00 BYN</div>
+        <div id="header-month-days" class="text-[10px] text-txt-secondary whitespace-nowrap">0 раб. дн.</div>
+      </div>
+    </header>
+
+    <!-- Основной контент -->
+    <main class="app-main no-scrollbar">
+      <!-- ВКЛАДКА 1: КАЛЕНДАРЬ -->
+      <section id="tab-calendar" class="space-y-3">
+        <div class="bg-surface-card border border-surface-border rounded-2xl p-3">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <button id="prev-month" type="button" class="px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-border text-txt-primary font-bold shrink-0" aria-label="Предыдущий месяц">‹</button>
+            <div class="text-center min-w-0 flex-1">
+              <div id="cal-month-title" class="text-sm font-semibold text-txt-primary capitalize truncate"></div>
+              <div id="cal-month-summary" class="text-[11px] text-accent-amber font-medium truncate"></div>
+            </div>
+            <button id="next-month" type="button" class="px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-border text-txt-primary font-bold shrink-0" aria-label="Следующий месяц">›</button>
+          </div>
+
+          <div class="calendar-grid text-center text-[10px] font-semibold text-txt-secondary mb-1.5">
+            <div>ПН</div><div>ВТ</div><div>СР</div><div>ЧТ</div><div>ПТ</div>
+            <div class="text-accent-amber/85">СБ</div><div class="text-accent-amber/85">ВС</div>
+          </div>
+          <div id="calendar-grid" class="calendar-grid"></div>
+        </div>
+
+        <div class="bg-surface-card border border-surface-border rounded-2xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div id="selected-day-title" class="text-sm font-semibold text-txt-primary truncate">Выберите день</div>
+              <div id="selected-day-meta" class="text-[11px] text-txt-secondary truncate"></div>
+            </div>
+            <button id="btn-add-for-day" type="button" class="px-3 py-2 rounded-xl bg-accent-amber hover:bg-accent-amberLight text-surface-base font-semibold text-xs shrink-0">
+              + Добавить
+            </button>
+          </div>
+          <div id="selected-day-entries" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 2: СТАТИСТИКА -->
+      <section id="tab-stats" class="hidden space-y-3">
+        <div class="bg-surface-card border border-surface-border rounded-2xl p-2.5 flex items-center justify-between gap-2">
+          <button id="stats-prev-month" type="button" class="px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-border text-txt-primary font-bold shrink-0">‹</button>
+          <span id="stats-month-title" class="text-sm font-semibold text-txt-primary capitalize truncate"></span>
+          <button id="stats-next-month" type="button" class="px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-border text-txt-primary font-bold shrink-0">›</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-surface-card border border-surface-border rounded-2xl p-3 col-span-2 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[11px] text-txt-secondary">Общий заработок</div>
+              <div id="kpi-total-byn" class="text-xl font-bold text-accent-amber mt-0.5 truncate">0,00 BYN</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-[11px] text-txt-secondary">Рабочих дней</div>
+              <div id="kpi-work-days" class="text-lg font-bold text-txt-primary mt-0.5">0</div>
+            </div>
+          </div>
+          <div class="bg-surface-card border border-surface-border rounded-2xl p-3">
+            <div class="text-[11px] text-txt-secondary">Часы по среднему</div>
+            <div id="kpi-avg-hours" class="text-lg font-bold text-accent-emerald mt-0.5">0,0 ч</div>
+          </div>
+          <div class="bg-surface-card border border-surface-border rounded-2xl p-3">
+            <div class="text-[11px] text-txt-secondary">Сверхурочные</div>
+            <div id="kpi-ot-hours" class="text-lg font-bold text-accent-terracotta mt-0.5">0,0 ч</div>
+          </div>
+          <div class="bg-surface-card border border-surface-border rounded-2xl p-3 col-span-2 flex items-center justify-between">
+            <span class="text-[11px] text-txt-secondary">Время перестановок</span>
+            <span id="kpi-setup-hours" class="text-base font-bold text-accent-cyan">0,0 ч</span>
+          </div>
+        </div>
+
+        <div class="bg-surface-card border border-surface-border rounded-2xl p-3.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-txt-primary mb-3">Заработок по участкам (BYN)</h2>
+          <div id="stats-chart" class="space-y-2.5"></div>
+        </div>
+
+        <div class="bg-surface-card border border-surface-border rounded-2xl p-3.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-txt-primary mb-2">Детализация (11 участков)</h2>
+          <div id="stats-breakdown" class="divide-y divide-surface-border"></div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 3: ДАННЫЕ -->
+      <section id="tab-data" class="hidden space-y-3">
+        <div class="bg-surface-card border border-surface-border rounded-2xl p-4 space-y-2.5">
+          <h2 class="text-sm font-bold text-txt-primary">Экспорт для таблиц</h2>
+          <p class="text-xs text-txt-secondary">CSV с кодировкой UTF-8 BOM корректно открывается в Excel, LibreOffice Calc и Google Таблицах.</p>
+          <button id="btn-export-csv" type="button" class="w-full py-3 px-4 rounded-xl bg-accent-amber hover:bg-accent-amberLight text-surface-base font-bold text-xs">
+            Скачать CSV (все смены)
+          </button>
+        </div>
+
+        <div class="bg-surface-card border border-surface-border rounded-2xl p-4 space-y-2.5">
+          <h2 class="text-sm font-bold text-txt-primary">Резервная копия (JSON)</h2>
+          <button id="btn-export-json" type="button" class="w-full py-2.5 px-4 rounded-xl bg-surface-elevated hover:bg-surface-border text-txt-primary font-semibold text-xs border border-surface-border">
+            Экспортировать резервную копию JSON
+          </button>
+          <label class="block w-full py-2.5 px-4 rounded-xl bg-surface-elevated hover:bg-surface-border text-center text-txt-primary font-semibold text-xs border border-surface-border cursor-pointer">
+            Импортировать из JSON
+            <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+
+        <div class="bg-surface-card border border-surface-border rounded-2xl p-4 space-y-2.5">
+          <h2 class="text-sm font-bold text-txt-primary">Управление записями</h2>
+          <div id="data-total-count" class="text-xs text-txt-secondary">Всего записей: 0</div>
+          <button id="btn-reset-demo" type="button" class="w-full py-2.5 px-4 rounded-xl bg-accent-terracotta/20 hover:bg-accent-terracotta/30 text-accent-amber font-semibold text-xs border border-accent-terracotta/40">
+            Восстановить демо-смены (декабрь 2026)
+          </button>
+          <button id="btn-clear-all" type="button" class="w-full py-2.5 px-4 rounded-xl bg-accent-rose/15 hover:bg-accent-rose/25 text-accent-rose font-semibold text-xs border border-accent-rose/30">
+            Очистить все записи
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Плавающая кнопка добавления -->
+    <button id="fab-add" type="button" title="Добавить смену" class="fab-btn" aria-label="Добавить смену">
+      <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+      </svg>
+    </button>
+
+    <!-- Нижняя навигация -->
+    <nav class="bottom-nav" aria-label="Навигация">
+      <button type="button" data-tab="calendar" class="nav-item is-active">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+        </svg>
+        <span>Календарь</span>
+      </button>
+      <button type="button" data-tab="stats" class="nav-item">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+        </svg>
+        <span>Статистика</span>
+      </button>
+      <button type="button" data-tab="data" class="nav-item">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/>
+        </svg>
+        <span>Данные</span>
+      </button>
+    </nav>
+
+    <!-- Модалка мультивыбора участков -->
+    <div id="multi-modal" class="hidden fixed inset-0 bg-black/75 z-40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-[480px] max-h-[90dvh] bg-surface-card border-t sm:border border-surface-border rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+        <div class="px-4 py-3 border-b border-surface-border flex items-center justify-between shrink-0">
+          <div class="min-w-0">
+            <h2 id="multi-modal-title" class="text-sm font-bold text-txt-primary truncate">Добавить смену</h2>
+            <p class="text-[10px] text-txt-secondary truncate">Можно выбрать сразу несколько участков на день</p>
+          </div>
+          <button id="close-multi-modal" type="button" class="px-2.5 py-1 rounded-lg text-txt-secondary hover:text-txt-primary hover:bg-surface-elevated">✕</button>
+        </div>
+
+        <div class="p-4 overflow-y-auto no-scrollbar space-y-3.5 text-xs flex-1 min-h-0">
+          <div>
+            <label class="block text-txt-secondary mb-1">Дата смены</label>
+            <input id="multi-date" type="date" class="w-full bg-surface-elevated border border-surface-border rounded-xl px-3 py-2 text-txt-primary focus:outline-none focus:border-accent-amber" />
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-txt-secondary">Участки (мультивыбор)</label>
+              <span id="selected-count-badge" class="text-[10px] font-semibold text-accent-amber">Выбрано: 0</span>
+            </div>
+            <div id="machine-chips-grid" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div id="machine-blocks-container" class="space-y-3"></div>
+        </div>
+
+        <div class="p-3.5 border-t border-surface-border bg-surface-card flex gap-2 shrink-0">
+          <button id="btn-delete-editing" type="button" class="hidden px-4 py-3 rounded-xl bg-accent-rose/15 text-accent-rose border border-accent-rose/30 font-semibold text-xs">
+            Удалить
+          </button>
+          <button id="btn-save-multi" type="button" class="flex-1 py-3 rounded-xl bg-accent-amber hover:bg-accent-amberLight text-surface-base font-bold text-xs disabled:opacity-40">
+            Сохранить смену (0)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Тост-уведомление -->
+    <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 px-4 py-2 rounded-xl bg-surface-elevated border border-accent-amber/40 text-xs font-medium text-txt-primary shadow-xl z-50 whitespace-nowrap"></div>
+  </div>
+
+  <script>
+    (function () {
+      // 11 участков полиграфии с сохранёнными акцентными цветами
+      const MACHINES = {
+        VEA:     { type: 'piecework', coldRun: false, inlays: false, runs: false, tags: ['шкл.', 'п.ф.'],          color: '#38bdf8', label: 'тетради (вручную)' },
+        Aster:   { type: 'piecework', coldRun: true,  inlays: true,  runs: true,  tags: ['3-х', 'мел.', 'а.с.'],  color: '#f59e0b', label: 'блоки (+1 хол. ход)' },
+        'БНШ':   { type: 'piecework', coldRun: true,  inlays: true,  runs: true,  tags: ['3-х', 'мел.', 'а.с.'],  color: '#fb923c', label: 'блоки (+1 хол. ход)' },
+        BF:      { type: 'piecework', coldRun: false, inlays: false, runs: false, tags: ['кругл.', 'инт.', '+'],  color: '#a78bfa', label: 'выработка вручную' },
+        ZU:      { type: 'hourly',    coldRun: false, inlays: false, runs: false, tags: [],                       color: '#10b981', label: 'по среднему' },
+        KM:      { type: 'hourly',    coldRun: false, inlays: false, runs: false, tags: [],                       color: '#34d399', label: 'по среднему' },
+        HD:      { type: 'hourly',    coldRun: false, inlays: false, runs: false, tags: [],                       color: '#2dd4bf', label: 'по среднему' },
+        SB:      { type: 'hourly',    coldRun: false, inlays: false, runs: false, tags: [],                       color: '#60a5fa', label: 'по среднему' },
+        Fidia:   { type: 'hourly',    coldRun: false, inlays: false, runs: false, tags: [],                       color: '#c084fc', label: 'по среднему' },
+        POLO:    { type: 'hourly',    coldRun: false, inlays: false, runs: false, tags: [],                       color: '#f472b6', label: 'по среднему' },
+        'сигн.': { type: 'hourly',    coldRun: false, inlays: false, runs: false, tags: [],                       color: '#fb7185', label: 'по среднему' }
+      };
+
+      const STORAGE_KEY = 'poly_shifts_multi_v3';
+      const MONTHS = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+
+      function toIsoDate(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function getDefaultEntries() {
+        return [
+          { id: 'd1', date: '2026-12-02', machine: 'Aster', order: '4582', title: 'Каталог «Мебель»', format: 'Б', setupMin: 30, sheets: 14, inlays: 2, tags: ['3-х', 'мел.'], done: 250, avgHours: 0, otHours: 0, amount: 68.50, note: '2 вкладки × 0.5 + 1 хол.' },
+          { id: 'd2', date: '2026-12-02', machine: 'VEA', order: '4582', title: 'Форзац к каталогу', format: 'Б', setupMin: 15, sheets: 0, inlays: 0, tags: ['шкл.'], done: 3500, avgHours: 0, otHours: 0, amount: 27.10, note: 'Тетради вручную' },
+          { id: 'd3', date: '2026-12-07', machine: 'БНШ', order: '4610', title: 'Учебник 8 кл.', format: 'С', setupMin: 20, sheets: 12, inlays: 1, tags: ['а.с.'], done: 400, avgHours: 0, otHours: 0, amount: 74.00, note: '' },
+          { id: 'd4', date: '2026-12-11', machine: 'ZU', order: '', title: '', format: 'С', setupMin: 0, sheets: 0, inlays: 0, tags: [], done: 0, avgHours: 3, otHours: 0, amount: 15.60, note: 'Утро на ZU' },
+          { id: 'd5', date: '2026-12-11', machine: 'KM', order: '', title: '', format: 'С', setupMin: 0, sheets: 0, inlays: 0, tags: [], done: 0, avgHours: 3, otHours: 1.5, amount: 24.40, note: 'Днём на KM' },
+          { id: 'd6', date: '2026-12-11', machine: 'сигн.', order: '', title: '', format: 'С', setupMin: 0, sheets: 0, inlays: 0, tags: [], done: 0, avgHours: 2, otHours: 0, amount: 11.20, note: 'Сигнальное отделение' },
+          { id: 'd7', date: '2026-12-18', machine: 'BF', order: '4655', title: 'Энциклопедия', format: 'Б', setupMin: 45, sheets: 48, inlays: 0, tags: ['кругл.', '+'], done: 600, avgHours: 0, otHours: 1, amount: 92.00, note: 'Объём > 45 тетрадей' }
+        ];
+      }
+
+      function loadEntries() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return getDefaultEntries();
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) && parsed.length ? parsed : getDefaultEntries();
+        } catch {
+          return getDefaultEntries();
+        }
+      }
+
+      let state = {
+        activeTab: 'calendar',
+        currentMonth: new Date(2026, 11, 1),
+        selectedDate: '2026-12-25',
+        entries: loadEntries()
+      };
+
+      let modalDraft = { editingId: null, selectedMachines: [], blocks: {} };
+
+      function saveEntries() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.entries));
+        } catch {
+          showToast('Не удалось сохранить в localStorage');
+        }
+      }
+
+      function escapeHtml(s) {
+        return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      }
+
+      function formatByn(v) {
+        return `${(Number(v) || 0).toFixed(2).replace('.', ',')} BYN`;
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => el.classList.add('hidden'), 2200);
+      }
+
+      // Расчёт объёма и прогонов по правилам цеха
+      function computeMetrics(entry) {
+        const cfg = MACHINES[entry.machine] || MACHINES.ZU;
+        if (cfg.type !== 'piecework') return { volume: null, runs: null };
+
+        const notebooks = Number(entry.sheets) || 0;
+        const inlays = Number(entry.inlays) || 0;
+        const done = Number(entry.done) || 0;
+
+        let volume = notebooks;
+        if (cfg.coldRun) volume += 1;
+        if (cfg.inlays && inlays > 0) {
+          const coeff = entry.format === 'Б' ? 0.5 : entry.format === 'С' ? 0.3 : 0;
+          volume += inlays * coeff;
+        }
+        volume = Math.round(volume * 100) / 100;
+        const runs = cfg.runs ? Math.round(done * volume) : null;
+        return { volume, runs };
+      }
+
+      function updateHeader() {
+        const prefix = `${state.currentMonth.getFullYear()}-${String(state.currentMonth.getMonth() + 1).padStart(2, '0')}`;
+        const rows = state.entries.filter(e => e.date && e.date.startsWith(prefix));
+        const sum = rows.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        const days = new Set(rows.map(e => e.date)).size;
+        document.getElementById('header-month-sum').textContent = formatByn(sum);
+        document.getElementById('header-month-days').textContent = `${days} раб. дн.`;
+      }
+
+      function switchTab(tab) {
+        state.activeTab = tab;
+        ['calendar', 'stats', 'data'].forEach(name => {
+          document.getElementById(`tab-${name}`).classList.toggle('hidden', name !== tab);
+        });
+        document.querySelectorAll('.nav-item').forEach(btn => {
+          btn.classList.toggle('is-active', btn.dataset.tab === tab);
+        });
+        if (tab === 'calendar') renderCalendar();
+        if (tab === 'stats') renderStats();
+        if (tab === 'data') {
+          document.getElementById('data-total-count').textContent = `Всего записей: ${state.entries.length}`;
+        }
+      }
+
+      function renderCalendar() {
+        try {
+          const y = state.currentMonth.getFullYear();
+          const m = state.currentMonth.getMonth();
+          const prefix = `${y}-${String(m + 1).padStart(2, '0')}`;
+
+          document.getElementById('cal-month-title').textContent = `${MONTHS[m]} ${y}`;
+          const monthRows = state.entries.filter(e => e.date && e.date.startsWith(prefix));
+          const monthSum = monthRows.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+          const uniqueDays = new Set(monthRows.map(e => e.date)).size;
+          document.getElementById('cal-month-summary').textContent = `${uniqueDays} дн. · ${monthRows.length} зап. · ${formatByn(monthSum)}`;
+
+          const firstDayOffset = (new Date(y, m, 1).getDay() + 6) % 7;
+          const daysInMonth = new Date(y, m + 1, 0).getDate();
+          const todayIso = toIsoDate(new Date());
+
+          const byDay = {};
+          monthRows.forEach(e => {
+            if (!byDay[e.date]) byDay[e.date] = [];
+            byDay[e.date].push(e);
+          });
+
+          const grid = document.getElementById('calendar-grid');
+          grid.innerHTML = '';
+
+          for (let i = 0; i < firstDayOffset; i++) {
+            grid.appendChild(document.createElement('div'));
+          }
+
+          for (let d = 1; d <= daysInMonth; d++) {
+            const iso = `${prefix}-${String(d).padStart(2, '0')}`;
+            const rows = byDay[iso] || [];
+            const daySum = rows.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `day-cell${iso === state.selectedDate ? ' is-selected' : ''}${iso === todayIso ? ' is-today' : ''}`;
+
+            const dots = rows.slice(0, 4).map(e => {
+              const color = MACHINES[e.machine]?.color || '#E5A952';
+              return `<span style="width:6px;height:6px;border-radius:9999px;background:${color};display:inline-block;"></span>`;
+            }).join('');
+
+            const countBadge = rows.length > 1
+              ? `<span style="position:absolute;top:2px;right:3px;font-size:8px;font-weight:700;padding:0 3px;border-radius:5px;background:#35373A;color:#E5A952;">${rows.length}</span>`
+              : '';
+
+            btn.innerHTML = `
+              ${countBadge}
+              <span class="text-[11px] font-semibold leading-none mt-0.5">${d}</span>
+              <div class="flex items-center gap-0.5 h-2">${dots}</div>
+              <span class="text-[9px] leading-none ${daySum > 0 ? 'text-accent-amber font-medium' : 'text-transparent'}">${daySum > 0 ? Math.round(daySum) : '0'}</span>
+            `;
+            btn.addEventListener('click', () => {
+              state.selectedDate = iso;
+              renderCalendar();
+            });
+            grid.appendChild(btn);
+          }
+
+          renderSelectedDay();
+          updateHeader();
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      function renderSelectedDay() {
+        const iso = state.selectedDate;
+        const rows = state.entries.filter(e => e.date === iso);
+        const total = rows.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+
+        document.getElementById('selected-day-title').textContent = `День: ${iso.split('-').reverse().join('.')}`;
+        document.getElementById('selected-day-meta').textContent = rows.length
+          ? `Участков: ${rows.length} · Итого: ${formatByn(total)}`
+          : 'Записей за этот день нет';
+
+        const box = document.getElementById('selected-day-entries');
+        if (!rows.length) {
+          box.innerHTML = '<div class="text-xs text-txt-secondary py-3 text-center">Нажмите «+ Добавить», чтобы выбрать один или несколько участков.</div>';
+          return;
+        }
+
+        box.innerHTML = rows.map(e => {
+          const cfg = MACHINES[e.machine] || MACHINES.ZU;
+          const { volume, runs } = computeMetrics(e);
+          const info = [];
+          if (cfg.type === 'piecework') {
+            if (e.order) info.push(`№${e.order}`);
+            if (e.format) info.push(`ф.${e.format}`);
+            if (e.setupMin) info.push(`пер.${e.setupMin}'`);
+            if (e.machine === 'VEA' && e.done) info.push(`тетр. ${e.done}`);
+            if (cfg.runs) {
+              if (e.done) info.push(`бл. ${e.done}`);
+              if (volume !== null) info.push(`объём ${volume}`);
+              if (runs !== null) info.push(`прогонов ${runs}`);
+            }
+            if (e.machine === 'BF' && e.done) info.push(`выраб. ${e.done}`);
+          }
+          if (e.avgHours) info.push(`средн. ${e.avgHours}ч`);
+          if (e.otHours) info.push(`сверх. ${e.otHours}ч`);
+
+          return `
+            <div class="bg-surface-elevated border border-surface-border rounded-xl p-2.5 flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1 cursor-pointer" data-edit="${e.id}">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-md text-[#1F2124]" style="background:${cfg.color}">${escapeHtml(e.machine)}</span>
+                  <span class="text-xs font-medium text-txt-primary truncate">${escapeHtml(e.title || 'По среднему')}</span>
+                  ${(e.tags || []).map(t => `<span class="text-[10px] px-1.5 py-0.5 rounded bg-surface-base text-accent-amber border border-surface-border">${escapeHtml(t)}</span>`).join('')}
+                </div>
+                <div class="text-[11px] text-txt-secondary mt-1">${escapeHtml(info.join(' · ') || 'Без доп. параметров')}</div>
+                ${e.note ? `<div class="text-[10px] text-txt-secondary/80 mt-0.5 truncate">${escapeHtml(e.note)}</div>` : ''}
+              </div>
+              <div class="flex flex-col items-end gap-1.5 shrink-0">
+                <div class="text-xs font-bold text-accent-amber">${formatByn(e.amount)}</div>
+                <button type="button" data-del="${e.id}" class="text-[10px] text-accent-rose px-1.5 py-0.5 rounded bg-surface-base border border-surface-border">Удалить</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        box.querySelectorAll('[data-edit]').forEach(el => {
+          el.addEventListener('click', () => openMultiModal(el.dataset.edit));
+        });
+        box.querySelectorAll('[data-del]').forEach(el => {
+          el.addEventListener('click', () => {
+            state.entries = state.entries.filter(x => x.id !== el.dataset.del);
+            saveEntries();
+            renderCalendar();
+            showToast('Запись удалена');
+          });
+        });
+      }
+
+      function renderStats() {
+        try {
+          const y = state.currentMonth.getFullYear();
+          const m = state.currentMonth.getMonth();
+          const prefix = `${y}-${String(m + 1).padStart(2, '0')}`;
+          document.getElementById('stats-month-title').textContent = `${MONTHS[m]} ${y}`;
+
+          const rows = state.entries.filter(e => e.date && e.date.startsWith(prefix));
+          const totalByn = rows.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+          const workDays = new Set(rows.map(e => e.date)).size;
+          const avgHours = rows.reduce((s, e) => s + (Number(e.avgHours) || 0), 0);
+          const otHours = rows.reduce((s, e) => s + (Number(e.otHours) || 0), 0);
+          const setupMin = rows.reduce((s, e) => s + (Number(e.setupMin) || 0), 0);
+
+          document.getElementById('kpi-total-byn').textContent = formatByn(totalByn);
+          document.getElementById('kpi-work-days').textContent = String(workDays);
+          document.getElementById('kpi-avg-hours').textContent = `${avgHours.toFixed(1).replace('.', ',')} ч`;
+          document.getElementById('kpi-ot-hours').textContent = `${otHours.toFixed(1).replace('.', ',')} ч`;
+          document.getElementById('kpi-setup-hours').textContent = `${(setupMin / 60).toFixed(1).replace('.', ',')} ч`;
+
+          const byMachine = Object.keys(MACHINES).map(name => {
+            const list = rows.filter(e => e.machine === name);
+            const sum = list.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+            const runs = list.reduce((s, e) => s + (computeMetrics(e).runs || 0), 0);
+            const hrs = list.reduce((s, e) => s + (Number(e.avgHours) || 0) + (Number(e.otHours) || 0), 0);
+            return { name, count: list.length, sum, runs, hrs, color: MACHINES[name].color };
+          });
+
+          const maxSum = Math.max(1, ...byMachine.map(x => x.sum));
+          const active = byMachine.filter(x => x.sum > 0 || x.count > 0).sort((a, b) => b.sum - a.sum);
+          document.getElementById('stats-chart').innerHTML = active.length
+            ? active.map(x => `
+                <div>
+                  <div class="flex justify-between text-[11px] mb-1">
+                    <span class="font-semibold text-txt-primary">${x.name} <span class="text-txt-secondary font-normal">(${x.count})</span></span>
+                    <span class="text-accent-amber font-medium">${formatByn(x.sum)}</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-surface-base rounded-full overflow-hidden">
+                    <div class="h-full rounded-full" style="width:${Math.max(4, (x.sum / maxSum) * 100)}%;background:${x.color}"></div>
+                  </div>
+                </div>
+              `).join('')
+            : '<div class="text-xs text-txt-secondary text-center py-2">Нет записей за выбранный месяц</div>';
+
+          document.getElementById('stats-breakdown').innerHTML = byMachine.map(x => `
+            <div class="py-2 flex items-center justify-between text-xs">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full" style="background:${x.color}"></span>
+                <span class="font-semibold text-txt-primary">${x.name}</span>
+                <span class="text-[11px] text-txt-secondary">${x.count} зап.</span>
+              </div>
+              <div class="text-right">
+                <div class="font-semibold text-txt-primary">${formatByn(x.sum)}</div>
+                <div class="text-[10px] text-txt-secondary">
+                  ${x.runs ? `${x.runs} прог.` : ''}${x.runs && x.hrs ? ' · ' : ''}${x.hrs ? `${x.hrs} ч` : ''}
+                </div>
+              </div>
+            </div>
+          `).join('');
+
+          updateHeader();
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      function defaultBlock() {
+        return { order: '', title: '', format: 'Б', setupMin: '', sheets: '', inlays: '', tags: [], done: '', avgHours: '', otHours: '', amount: '', note: '' };
+      }
+
+      function openMultiModal(editId = null) {
+        const modal = document.getElementById('multi-modal');
+        const delBtn = document.getElementById('btn-delete-editing');
+        if (editId) {
+          const entry = state.entries.find(e => e.id === editId);
+          if (!entry) return;
+          document.getElementById('multi-modal-title').textContent = `Редактировать: ${entry.machine}`;
+          delBtn.classList.remove('hidden');
+          document.getElementById('multi-date').value = entry.date;
+          modalDraft = {
+            editingId: editId,
+            selectedMachines: [entry.machine],
+            blocks: {
+              [entry.machine]: {
+                order: entry.order || '', title: entry.title || '', format: entry.format || 'Б',
+                setupMin: entry.setupMin || '', sheets: entry.sheets || '', inlays: entry.inlays || '',
+                tags: [...(entry.tags || [])], done: entry.done || '', avgHours: entry.avgHours || '',
+                otHours: entry.otHours || '', amount: entry.amount ?? '', note: entry.note || ''
+              }
+            }
+          };
+        } else {
+          document.getElementById('multi-modal-title').textContent = 'Добавить смену';
+          delBtn.classList.add('hidden');
+          document.getElementById('multi-date').value = state.selectedDate || toIsoDate(new Date());
+          modalDraft = { editingId: null, selectedMachines: [], blocks: {} };
+        }
+        renderMultiModal();
+        modal.classList.remove('hidden');
+      }
+
+      function toggleMachine(name) {
+        if (modalDraft.editingId) {
+          const prev = modalDraft.selectedMachines[0];
+          const data = modalDraft.blocks[prev] || defaultBlock();
+          data.tags = [];
+          modalDraft.selectedMachines = [name];
+          modalDraft.blocks = { [name]: data };
+        } else {
+          const idx = modalDraft.selectedMachines.indexOf(name);
+          if (idx >= 0) {
+            modalDraft.selectedMachines.splice(idx, 1);
+          } else {
+            modalDraft.selectedMachines.push(name);
+            if (!modalDraft.blocks[name]) modalDraft.blocks[name] = defaultBlock();
+          }
+        }
+        renderMultiModal();
+      }
+
+      function renderMultiModal() {
+        const chips = document.getElementById('machine-chips-grid');
+        chips.innerHTML = Object.keys(MACHINES).map(name => {
+          const cfg = MACHINES[name];
+          const active = modalDraft.selectedMachines.includes(name);
+          return `
+            <button type="button" data-mchip="${name}" class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border flex items-center gap-1.5 ${
+              active ? 'text-[#1F2124] border-transparent' : 'bg-surface-elevated text-txt-primary border-surface-border'
+            }" style="${active ? `background:${cfg.color}` : ''}">
+              <span class="w-1.5 h-1.5 rounded-full" style="background:${active ? '#1F2124' : cfg.color}"></span>
+              <span>${name}</span>
+            </button>
+          `;
+        }).join('');
+        chips.querySelectorAll('[data-mchip]').forEach(b => b.addEventListener('click', () => toggleMachine(b.dataset.mchip)));
+
+        const count = modalDraft.selectedMachines.length;
+        document.getElementById('selected-count-badge').textContent = `Выбрано: ${count}`;
+        const saveBtn = document.getElementById('btn-save-multi');
+        saveBtn.disabled = count === 0;
+        saveBtn.textContent = modalDraft.editingId ? 'Сохранить изменения' : `Сохранить смену (${count})`;
+
+        const box = document.getElementById('machine-blocks-container');
+        if (!count) {
+          box.innerHTML = '<div class="rounded-2xl border border-dashed border-surface-border p-4 text-center text-xs text-txt-secondary">Выберите один или несколько участков выше.</div>';
+          return;
+        }
+
+        box.innerHTML = modalDraft.selectedMachines.map(name => {
+          const cfg = MACHINES[name];
+          const d = modalDraft.blocks[name];
+          const metrics = computeMetrics({ machine: name, format: d.format, sheets: d.sheets, inlays: d.inlays, done: d.done });
+
+          const pieceworkBlock = cfg.type === 'piecework' ? `
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] text-txt-secondary mb-0.5">№ заказа</label>
+                <input data-f="order" data-m="${name}" type="text" value="${escapeHtml(d.order)}" placeholder="4582" class="w-full bg-surface-base border border-surface-border rounded-lg px-2.5 py-1.5 text-txt-primary" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-txt-secondary mb-0.5">Формат</label>
+                <select data-f="format" data-m="${name}" class="w-full bg-surface-base border border-surface-border rounded-lg px-2 py-1.5 text-txt-primary">
+                  <option value="Б" ${d.format === 'Б' ? 'selected' : ''}>Б — большой</option>
+                  <option value="С" ${d.format === 'С' ? 'selected' : ''}>С — средний</option>
+                  <option value="М" ${d.format === 'М' ? 'selected' : ''}>М — маленький</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[10px] text-txt-secondary mb-0.5">Наименование заказа</label>
+              <input data-f="title" data-m="${name}" type="text" value="${escapeHtml(d.title)}" placeholder="Каталог, книга..." class="w-full bg-surface-base border border-surface-border rounded-lg px-2.5 py-1.5 text-txt-primary" />
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <div>
+                <label class="block text-[10px] text-txt-secondary mb-0.5">Перест. (мин)</label>
+                <input data-f="setupMin" data-m="${name}" type="number" min="0" value="${escapeHtml(d.setupMin)}" placeholder="0" class="w-full bg-surface-base border border-surface-border rounded-lg px-2 py-1.5 text-txt-primary" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-txt-secondary mb-0.5">${name === 'VEA' ? 'Тетрадей (спр.)' : 'Тетрадей'}</label>
+                <input data-f="sheets" data-m="${name}" type="number" min="0" value="${escapeHtml(d.sheets)}" placeholder="0" class="w-full bg-surface-base border border-surface-border rounded-lg px-2 py-1.5 text-txt-primary" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-txt-secondary mb-0.5">Вкладок</label>
+                <input data-f="inlays" data-m="${name}" type="number" min="0" value="${escapeHtml(d.inlays)}" placeholder="0" class="w-full bg-surface-base border border-surface-border rounded-lg px-2 py-1.5 text-txt-primary" />
+              </div>
+            </div>
+            ${cfg.tags.length ? `
+              <div class="flex flex-wrap gap-1">
+                ${cfg.tags.map(t => {
+                  const on = d.tags.includes(t);
+                  return `<button type="button" data-tag="${escapeHtml(t)}" data-m="${name}" class="px-2 py-0.5 rounded-md text-[10px] font-medium border ${
+                    on ? 'bg-accent-amber text-surface-base border-accent-amber font-semibold' : 'bg-surface-base text-txt-secondary border-surface-border'
+                  }">${escapeHtml(t)}</button>`;
+                }).join('')}
+              </div>
+            ` : ''}
+            <div class="grid grid-cols-2 gap-2 items-center">
+              <div>
+                <label class="block text-[10px] text-txt-secondary mb-0.5">Сделано (${name === 'VEA' ? 'тетради' : cfg.runs ? 'блоки' : 'шт.'})</label>
+                <input data-f="done" data-m="${name}" type="number" min="0" value="${escapeHtml(d.done)}" placeholder="0" class="w-full bg-surface-base border border-surface-border rounded-lg px-2.5 py-1.5 text-txt-primary" />
+              </div>
+              <div class="bg-surface-base border border-surface-border rounded-lg px-2.5 py-1.5">
+                ${cfg.runs
+                  ? `<div class="text-[9px] text-txt-secondary">Объём: <span id="vol-${name}" class="text-accent-amberLight font-bold">${metrics.volume ?? 0}</span> · Прогоны: <span id="runs-${name}" class="text-accent-amber font-bold">${metrics.runs ?? 0}</span></div>`
+                  : `<div class="text-[9px] text-txt-secondary">Прогоны не считаются</div>`
+                }
+              </div>
+            </div>
+          ` : '';
+
+          return `
+            <div class="bg-surface-elevated border rounded-2xl p-3 space-y-2" style="border-color:${cfg.color}66">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-md text-[#1F2124]" style="background:${cfg.color}">${name}</span>
+                  <span class="text-[10px] text-txt-secondary">${cfg.label}</span>
+                </div>
+                ${!modalDraft.editingId ? `<button type="button" data-remove-m="${name}" class="text-[11px] text-txt-secondary hover:text-accent-rose px-1">✕</button>` : ''}
+              </div>
+              ${pieceworkBlock}
+              <div class="grid grid-cols-3 gap-1.5">
+                <div>
+                  <label class="block text-[10px] text-txt-secondary mb-0.5">Средн. (ч)</label>
+                  <input data-f="avgHours" data-m="${name}" type="number" min="0" step="0.5" value="${escapeHtml(d.avgHours)}" placeholder="0" class="w-full bg-surface-base border border-surface-border rounded-lg px-2 py-1.5 text-txt-primary" />
+                </div>
+                <div>
+                  <label class="block text-[10px] text-txt-secondary mb-0.5">Сверх. (ч)</label>
+                  <input data-f="otHours" data-m="${name}" type="number" min="0" step="0.5" value="${escapeHtml(d.otHours)}" placeholder="0" class="w-full bg-surface-base border border-surface-border rounded-lg px-2 py-1.5 text-txt-primary" />
+                </div>
+                <div>
+                  <label class="block text-[10px] text-accent-amber mb-0.5 font-semibold">Сумма BYN</label>
+                  <input data-f="amount" data-m="${name}" type="number" min="0" step="0.01" value="${escapeHtml(d.amount)}" placeholder="0.00" class="w-full bg-surface-base border border-accent-amber/50 rounded-lg px-2 py-1.5 text-txt-primary font-semibold" />
+                </div>
+              </div>
+              <input data-f="note" data-m="${name}" type="text" value="${escapeHtml(d.note)}" placeholder="Примечание..." class="w-full bg-surface-base border border-surface-border rounded-lg px-2.5 py-1.5 text-[11px] text-txt-primary" />
+            </div>
+          `;
+        }).join('');
+
+        box.querySelectorAll('[data-f]').forEach(el => {
+          el.addEventListener('input', () => {
+            const m = el.dataset.m;
+            const f = el.dataset.f;
+            modalDraft.blocks[m][f] = el.value;
+            if (['format', 'sheets', 'inlays', 'done'].includes(f)) {
+              const d = modalDraft.blocks[m];
+              const res = computeMetrics({ machine: m, format: d.format, sheets: d.sheets, inlays: d.inlays, done: d.done });
+              const volEl = document.getElementById(`vol-${m}`);
+              const runsEl = document.getElementById(`runs-${m}`);
+              if (volEl) volEl.textContent = String(res.volume ?? 0);
+              if (runsEl) runsEl.textContent = String(res.runs ?? 0);
+            }
+          });
+        });
+
+        box.querySelectorAll('[data-tag]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const m = btn.dataset.m;
+            const tag = btn.dataset.tag;
+            const tags = modalDraft.blocks[m].tags;
+            const idx = tags.indexOf(tag);
+            if (idx >= 0) tags.splice(idx, 1);
+            else tags.push(tag);
+            renderMultiModal();
+          });
+        });
+
+        box.querySelectorAll('[data-remove-m]').forEach(btn => {
+          btn.addEventListener('click', () => toggleMachine(btn.dataset.removeM));
+        });
+      }
+
+      function saveMultiModal() {
+        const date = document.getElementById('multi-date').value;
+        if (!date || !modalDraft.selectedMachines.length) return;
+
+        const records = modalDraft.selectedMachines.map((name, idx) => {
+          const d = modalDraft.blocks[name];
+          return {
+            id: modalDraft.editingId || `id-${Date.now()}-${idx}`,
+            date,
+            machine: name,
+            order: String(d.order || '').trim(),
+            title: String(d.title || '').trim(),
+            format: d.format || 'Б',
+            setupMin: Number(d.setupMin) || 0,
+            sheets: Number(d.sheets) || 0,
+            inlays: Number(d.inlays) || 0,
+            tags: [...(d.tags || [])],
+            done: Number(d.done) || 0,
+            avgHours: Number(d.avgHours) || 0,
+            otHours: Number(d.otHours) || 0,
+            amount: Number(d.amount) || 0,
+            note: String(d.note || '').trim()
+          };
+        });
+
+        if (modalDraft.editingId) {
+          const idx = state.entries.findIndex(e => e.id === modalDraft.editingId);
+          if (idx >= 0) state.entries[idx] = records[0];
+          showToast('Запись обновлена');
+        } else {
+          state.entries.push(...records);
+          showToast(`Сохранено участков: ${records.length}`);
+        }
+
+        state.selectedDate = date;
+        const [yy, mm] = date.split('-').map(Number);
+        state.currentMonth = new Date(yy, mm - 1, 1);
+        saveEntries();
+        document.getElementById('multi-modal').classList.add('hidden');
+        switchTab(state.activeTab);
+      }
+
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function exportCsv() {
+        const headers = ['Дата','Участок','№ заказа','Наименование','Формат','Перестановка_мин','Тетрадей','Вкладок','Расчётный_объём','Теги','Сделано','Тетраде_прогоны','Часы_по_среднему','Сверхурочные_ч','Сумма_BYN','Примечание'];
+        const rows = state.entries.map(e => {
+          const { volume, runs } = computeMetrics(e);
+          return [
+            e.date, e.machine, e.order || '', e.title || '', e.format || '', e.setupMin || 0,
+            e.sheets || 0, e.inlays || 0, volume ?? '', (e.tags || []).join('; '), e.done || 0,
+            runs ?? '', e.avgHours || 0, e.otHours || 0, (Number(e.amount) || 0).toFixed(2), e.note || ''
+          ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(';');
+        });
+        downloadBlob(new Blob(['\uFEFF' + [headers.join(';'), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' }), `журнал_смен_${toIsoDate(new Date())}.csv`);
+        showToast('CSV файл скачан');
+      }
+
+      // Привязка событий
+      document.querySelectorAll('.nav-item').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+      document.getElementById('prev-month').addEventListener('click', () => { state.currentMonth = new Date(state.currentMonth.getFullYear(), state.currentMonth.getMonth() - 1, 1); renderCalendar(); });
+      document.getElementById('next-month').addEventListener('click', () => { state.currentMonth = new Date(state.currentMonth.getFullYear(), state.currentMonth.getMonth() + 1, 1); renderCalendar(); });
+      document.getElementById('stats-prev-month').addEventListener('click', () => { state.currentMonth = new Date(state.currentMonth.getFullYear(), state.currentMonth.getMonth() - 1, 1); renderStats(); });
+      document.getElementById('stats-next-month').addEventListener('click', () => { state.currentMonth = new Date(state.currentMonth.getFullYear(), state.currentMonth.getMonth() + 1, 1); renderStats(); });
+      document.getElementById('fab-add').addEventListener('click', () => openMultiModal(null));
+      document.getElementById('btn-add-for-day').addEventListener('click', () => openMultiModal(null));
+      document.getElementById('close-multi-modal').addEventListener('click', () => document.getElementById('multi-modal').classList.add('hidden'));
+      document.getElementById('btn-save-multi').addEventListener('click', saveMultiModal);
+      document.getElementById('btn-delete-editing').addEventListener('click', () => {
+        if (!modalDraft.editingId) return;
+        state.entries = state.entries.filter(e => e.id !== modalDraft.editingId);
+        saveEntries();
+        document.getElementById('multi-modal').classList.add('hidden');
+        showToast('Запись удалена');
+        switchTab(state.activeTab);
+      });
+      document.getElementById('btn-export-csv').addEventListener('click', exportCsv);
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        downloadBlob(new Blob([JSON.stringify(state.entries, null, 2)], { type: 'application/json' }), `журнал_смен_${toIsoDate(new Date())}.json`);
+        showToast('JSON бэкап сохранён');
+      });
+      document.getElementById('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(reader.result);
+            if (!Array.isArray(data)) throw new Error('Invalid JSON');
+            state.entries = data;
+            saveEntries();
+            showToast(`Импортировано записей: ${data.length}`);
+            switchTab(state.activeTab);
+          } catch {
+            showToast('Некорректный JSON-файл');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+      document.getElementById('btn-reset-demo').addEventListener('click', () => {
+        state.entries = getDefaultEntries();
+        saveEntries();
+        showToast('Демо-смены восстановлены');
+        switchTab(state.activeTab);
+      });
+      document.getElementById('btn-clear-all').addEventListener('click', () => {
+        state.entries = [];
+        saveEntries();
+        showToast('Все записи очищены');
+        switchTab(state.activeTab);
+      });
+
+      renderCalendar();
+    })();
+  </script>
+</body>
+</html>
